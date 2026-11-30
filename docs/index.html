@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CurveHound — Visual Agent Harness for Scientific Curve Digitization</title>
+<meta name="description" content="CurveHound wraps general-purpose VLMs in an iterative visual agent harness with reversible local pixel tools to extract named target curves in materials science and beyond.">
+<meta property="og:title" content="CurveHound">
+<meta property="og:description" content="Visual Agent Harness and Agent Loop for Target Curve Extraction in Materials Science and Beyond.">
+<meta property="og:image" content="https://plumliu.github.io/CurveHound/assets/banner.png">
+<meta property="og:url" content="https://plumliu.github.io/CurveHound/">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/bot-avatar.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --magenta: #AE0879;
+    --magenta-deep: #86055D;
+    --magenta-soft: rgba(174, 8, 121, 0.08);
+    --good: #15803D;
+    --good-soft: #DCFCE7;
+    --ink: #0F172A;
+    --ink-soft: #475569;
+    --muted: #64748B;
+    --white: #FFFFFF;
+    --mist: #F8FAFC;
+    --line: #E2E8F0;
+    --line-strong: #CBD5E1;
+    --max: 1180px;
+    --body: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    margin: 0;
+    background: var(--white);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--magenta);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  a:hover { border-bottom-color: currentColor; }
+
+  h1, h2, h3 {
+    font-family: var(--body);
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.15;
+    margin: 0 0 0.4em;
+    letter-spacing: -0.025em;
+  }
+  h1 { font-size: clamp(2.4rem, 4.8vw, 3.6rem); }
+  h2 { font-size: clamp(1.65rem, 3vw, 2.2rem); }
+  h3 { font-size: 1.12rem; font-weight: 650; }
+  p { margin: 0 0 0.9em; max-width: 68ch; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: #F1F5F9;
+    color: var(--ink);
+    padding: 0.1em 0.36em;
+    border-radius: 4px;
+  }
+  pre {
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    background: #0F172A;
+    color: #F1F5F9;
+    padding: 18px 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 0;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  section { padding: 64px 0; border-bottom: 1px solid var(--line); }
+  section.alt { background: var(--mist); }
+
+  /* ---------- Sticky Nav ---------- */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: saturate(1.2) blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 64px; }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.18rem;
+    color: var(--ink);
+    border-bottom: 0;
+    letter-spacing: -0.02em;
+  }
+  .brand:hover { border-bottom: 0; }
+  .brand img {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(174, 8, 121, 0.28);
+    background: #F8FAFC;
+    object-fit: contain;
+  }
+  nav.menu { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  nav.menu a {
+    position: relative;
+    padding: 8px 12px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    border-bottom: 0;
+  }
+  nav.menu a::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 2px;
+    height: 2px;
+    background: var(--magenta);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s;
+  }
+  nav.menu a:hover, nav.menu a.active { color: var(--ink); }
+  nav.menu a:hover::after, nav.menu a.active::after { transform: scaleX(1); }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
+  .lang-btn {
+    appearance: none;
+    background: #F1F5F9;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .lang-btn:hover { background: #E2E8F0; border-color: var(--ink); }
+
+  .gh {
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    transition: background 0.15s, color 0.15s;
+  }
+  .gh:hover { background: var(--ink); color: var(--white); border-bottom-color: transparent; }
+  .gh svg { width: 16px; height: 16px; fill: currentColor; }
+
+  @media (max-width: 920px) {
+    .top .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+    nav.menu { order: 3; width: 100%; margin-left: 0; overflow-x: auto; }
+    nav.menu a { white-space: nowrap; padding: 6px 10px; font-size: 0.88rem; }
+    .top-actions { margin-left: auto; }
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 52px 0 48px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 70%, var(--mist) 100%);
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) {
+    .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .hero { padding: 36px 0; }
+  }
+  .hero h1 { font-size: clamp(2.35rem, 4.2vw, 3.2rem); margin-bottom: 0.34em; }
+  .kicker {
+    display: inline-flex;
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    font-weight: 600;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    color: var(--magenta);
+    background: var(--magenta-soft);
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+  .hero-sub {
+    font-size: 1.02rem;
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 10px;
+    line-height: 1.45;
+  }
+  .hero-lead {
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    margin-bottom: 20px;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: 7px;
+    font-weight: 600;
+    font-size: 0.94rem;
+    border: 1.5px solid transparent;
+    transition: transform 0.12s, background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .btn:hover { transform: translateY(-1px); border-bottom-color: transparent; }
+  .btn.primary { background: var(--magenta); color: #FFFFFF; }
+  .btn.primary:hover { background: var(--magenta-deep); }
+  .btn.soon { border-color: var(--line-strong); color: var(--ink-soft); background: #FFFFFF; }
+  .btn.soon:hover { border-color: var(--magenta); color: var(--magenta); }
+  .btn .badge-soon {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    color: var(--muted);
+  }
+
+  /* ---------- Hero Video Card ---------- */
+  .demo-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 22px 50px -28px rgba(15, 23, 42, 0.3);
+  }
+  .demo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .demo-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--ink);
+  }
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--magenta);
+    box-shadow: 0 0 0 4px rgba(174, 8, 121, 0.16);
+  }
+  .tabs {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--mist);
+  }
+  .tabs button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--body);
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .tabs button + button { border-left: 1px solid var(--line-strong); }
+  .tabs button[aria-pressed="true"] { background: var(--ink); color: #FFFFFF; }
+
+  .video-shell {
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #FFFFFF;
+    aspect-ratio: 16 / 9;
+  }
+  .video-shell video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+    background: #FFFFFF;
+  }
+  /* ---------- KPI Strip ---------- */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 34px;
+  }
+  @media (max-width: 860px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 500px) { .kpi-strip { grid-template-columns: 1fr; } }
+  .kpi {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .kpi-num {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--magenta);
+    line-height: 1.15;
+    margin-bottom: 3px;
+  }
+  .kpi-label { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.38; }
+
+  /* ---------- Section Headers & Grids ---------- */
+  .sec-head { margin-bottom: 24px; }
+  .sec-kicker {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--magenta);
+    margin-bottom: 5px;
+  }
+  .sec-desc { font-size: 0.98rem; color: var(--ink-soft); margin: 0; }
+
+  .demo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 960px) { .demo-pair { grid-template-columns: 1fr; } }
+  .video-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .video-card h3 { margin: 12px 0 4px; font-size: 1.06rem; }
+  .video-card p { font-size: 0.9rem; color: var(--ink-soft); margin: 0 0 10px; }
+  .step-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .step-tag {
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    padding: 3px 7px;
+    white-space: nowrap;
+    border-radius: 6px;
+    background: #F1F5F9;
+    color: #334155;
+  }
+
+  .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 22px; }
+  @media (max-width: 860px) { .cards-3 { grid-template-columns: 1fr; } }
+  .card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .card-num {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--magenta);
+    margin-bottom: 6px;
+  }
+  .card h3 { margin-bottom: 6px; font-size: 1.04rem; }
+  .card p { font-size: 0.9rem; color: var(--ink-soft); margin: 0; }
+
+  /* ---------- Figures ---------- */
+  figure.fig-box {
+    margin: 0 0 22px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  figure.fig-box img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 6px;
+    cursor: zoom-in;
+  }
+  figure.fig-box figcaption {
+    margin-top: 10px;
+    font-size: 0.89rem;
+    color: var(--ink-soft);
+  }
+  figure.fig-box figcaption strong { color: var(--ink); }
+
+  /* ---------- Tables ---------- */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 680px; }
+  th, td { padding: 10px 13px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { background: #F8FAFC; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-size: 0.85rem; }
+  tr:last-child td { border-bottom: 0; }
+  #results .curvehound-result { color: var(--magenta); font-weight: 700; }
+  .curvehound-row > td, .baseline-table .curvehound-result { background: rgba(174, 8, 121, 0.03); }
+  .table-note { font-size: 0.84rem; color: var(--muted); margin: -12px 0 24px; }
+  .baseline-table { min-width: 0; }
+  .baseline-table th, .baseline-table td { padding-inline: 9px; white-space: nowrap; }
+  .baseline-table abbr { text-decoration: none; }
+  @media (max-width: 900px) {
+    .baseline-table th, .baseline-table td { padding-inline: 6px; }
+    .baseline-table td:first-child { white-space: normal; }
+  }
+  .baseline-note p { max-width: none; margin: 0; }
+  .baseline-note p + p { margin-top: 4px; }
+
+  .spec-table { min-width: 0; }
+  .spec-table td:first-child { width: 210px; font-weight: 600; background: #F8FAFC; vertical-align: top; }
+
+  /* ---------- Release Grid ---------- */
+  .release-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 780px) { .release-grid { grid-template-columns: 1fr; } }
+  .release-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .status-pill {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-top: 2px;
+  }
+  .status-pill.live { background: var(--good-soft); color: var(--good); }
+  .status-pill.soon { background: #FEF3C7; color: #92400E; }
+  .release-sub { color: var(--ink-soft); font-size: 0.88rem; }
+
+  /* ---------- BibTeX ---------- */
+  .bib-wrap { position: relative; }
+  .copy-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    appearance: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: #F8FAFC;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.79rem;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+  /* ---------- Lightbox ---------- */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(15, 23, 42, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 8px; background: #FFFFFF; }
+
+  footer { padding: 32px 0; color: var(--muted); font-size: 0.88rem; background: #FFFFFF; }
+  footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+  [data-lang="zh"] { display: none; }
+  body.zh [data-lang="en"] { display: none; }
+  body.zh [data-lang="zh"] { display: revert; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <img src="assets/bot-avatar.png" alt="CurveHound">
+      <span>CurveHound</span>
+    </a>
+    <nav class="menu" aria-label="Primary">
+      <a href="#demos"><span data-lang="en">Demos</span><span data-lang="zh">演示</span></a>
+      <a href="#how"><span data-lang="en">Method</span><span data-lang="zh">方法</span></a>
+      <a href="#results"><span data-lang="en">Results</span><span data-lang="zh">结果</span></a>
+      <a href="#benchmark"><span data-lang="en">Benchmark</span><span data-lang="zh">基准</span></a>
+      <a href="#release"><span data-lang="en">Release</span><span data-lang="zh">开源</span></a>
+      <a href="#cite"><span data-lang="en">Cite</span><span data-lang="zh">引用</span></a>
+    </nav>
+    <div class="top-actions">
+      <button class="lang-btn" id="langToggle" type="button">中文</button>
+      <a class="gh" href="https://github.com/plumliu/CurveHound">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="kicker">Visual Agent Harness · Agent Loop</div>
+        <h1>CurveHound</h1>
+        <p class="hero-sub">
+          <span data-lang="en">An Agent Loop for Target Curve Extraction in Materials Science and Beyond</span>
+          <span data-lang="zh">面向材料科学与跨学科图谱的视觉曲线智能体框架</span>
+        </p>
+        <p class="hero-lead">
+          <span data-lang="en">CurveHound wraps general-purpose VLMs in a visual agent harness with reversible local pixel tools, inspecting overlays to repair missed peaks and crossings.</span>
+          <span data-lang="zh">通用 VLM 驱动智能体循环，结合可逆局部像素工具，通过叠图审查与局部修补提取目标曲线。</span>
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="#demos">
+            <span data-lang="en">Demos</span><span data-lang="zh">观看演示</span>
+          </a>
+          <a class="btn soon" href="#release">
+            <span data-lang="en">Code</span><span data-lang="zh">源码</span>
+            <span class="badge-soon">Coming soon</span>
+          </a>
+          <a class="btn soon" href="#benchmark">
+            <span>🤗 benchmark-300</span>
+            <span class="badge-soon">Coming soon</span>
+          </a>
+          <a class="btn soon" href="#cite">
+            <span data-lang="en">Paper</span><span data-lang="zh">论文</span>
+            <span class="badge-soon">Coming soon</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="demo-card">
+        <div class="demo-head">
+          <div class="demo-title">
+            <span class="live-dot"></span>
+            <span data-lang="en">Real-Session Playback, 1080p at 60 fps</span>
+            <span data-lang="zh">真实会话回放，1080p 60 fps</span>
+          </div>
+          <div class="tabs" role="tablist">
+            <button type="button" id="tabRaman" aria-pressed="true">Raman Doublet</button>
+            <button type="button" id="tabCrossing" aria-pressed="false">Branch Crossing</button>
+          </div>
+        </div>
+        <div class="video-shell">
+          <video id="heroVideo" autoplay loop muted playsinline controls preload="auto" poster="assets/Figure4.png">
+            <source src="assets/raman-doublet.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="kpi-num">0.9372</div>
+        <div class="kpi-label">
+          <span data-lang="en">Macro Regular-Band F1 with GPT-6.1-Terra, up 11.98 pp over Direct</span>
+          <span data-lang="zh">GPT-6.1-Terra 常规带宏平均 F1，较 Direct 提高 11.98 pp</span>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-num">95.5 / 95.9 / 96.3%</div>
+        <div class="kpi-label">
+          <span data-lang="en">Peak, dip, and crossing hit rates within 3 px</span>
+          <span data-lang="zh">3 px 容差内登记峰、谷与交点命中率</span>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-num">300 / 790</div>
+        <div class="kpi-label">
+          <span data-lang="en">Real literature figures and named series, 69.2% from materials science</span>
+          <span data-lang="zh">300 张真实文献图与 790 条具名系列，材料域占 69.2%</span>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-num">+12 to +74 pp</div>
+        <div class="kpi-label">
+          <span data-lang="en">Paired gains over Direct across all 3 VLMs &amp; 8 categories</span>
+          <span data-lang="zh">三款通用 VLM 与全部 8 个学科类别均获显著正增益</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="demos" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">Agent Loop Demos</div>
+      <h2>
+        <span data-lang="en">Real-session agent repairs</span>
+        <span data-lang="zh">智能体真实会话修补演示</span>
+      </h2>
+      <p class="sec-desc">
+        <span data-lang="en">Driven directly by recorded agent tool calls and pixel coordinates from <code>benchmark-300</code>.</span>
+        <span data-lang="zh">由 <code>benchmark-300</code> 真实归档会话的智能体工具调用与像素坐标直接驱动。</span>
+      </p>
+    </div>
+
+    <div class="demo-pair">
+      <div class="video-card">
+        <div class="video-shell">
+          <video autoplay loop muted playsinline controls preload="metadata">
+            <source src="assets/raman-doublet.mp4" type="video/mp4">
+          </video>
+        </div>
+        <h3>1. Sub-pixel Peak Recovery, Raman Doublet, Fig. 4c</h3>
+        <p>
+          <span data-lang="en"><code>seed</code> clips both sharp peaks; two localized <code>fit_overlap</code> calls in the agent loop recover both tips to 0.31 px and 0.57 px even after Regular-Band F1 already hits 1.000.</span>
+          <span data-lang="zh"><code>seed</code> 削平两座窄峰；常规带 F1 达 1.000 后智能体仍通过叠图发现右峰偏低，两轮 <code>fit_overlap</code> 将双峰误差降至 0.31 px 与 0.57 px。</span>
+        </p>
+        <div class="step-tags">
+          <span class="step-tag">seed (195, 130)</span>
+          <span class="step-tag">fit_overlap #1 → 0.31 px</span>
+          <span class="step-tag">fit_overlap #2 → 0.57 px</span>
+        </div>
+      </div>
+
+      <div class="video-card">
+        <div class="video-shell">
+          <video autoplay loop muted playsinline controls preload="metadata">
+            <source src="assets/branch-crossing.mp4" type="video/mp4">
+          </video>
+        </div>
+        <h3>2. Disentangling Monochrome Crossings, Stress–Life Curve 2</h3>
+        <p>
+          <span data-lang="en"><code>seed</code> switches onto Curves 4 and 3 at F1 0.225; two <code>remove</code> boxes and two <code>paint_corridor</code> brush strokes restore Curve 2 to F1 0.996.</span>
+          <span data-lang="zh"><code>seed</code> 在单色交点处误入 Curve 4 与 3，F1 仅 0.225；两框 <code>remove</code> 加两段路径引导画笔 <code>paint_corridor</code> 将 Curve 2 恢复至 F1 0.996。</span>
+        </p>
+        <div class="step-tags">
+          <span class="step-tag">seed → 0.225</span>
+          <span class="step-tag">remove ×2 → 0.527</span>
+          <span class="step-tag">paint_corridor ×2 → 0.996</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">Agent Harness</div>
+      <h2>
+        <span data-lang="en">How the agent loop works</span>
+        <span data-lang="zh">智能体工作机制</span>
+      </h2>
+    </div>
+
+    <figure class="fig-box">
+      <img src="assets/Figure1.png" alt="Figure 1: CurveHound visual agent harness overview" data-zoom>
+      <figcaption>
+        <strong>Figure 1.</strong> Paradigm comparison, visual agent harness architecture, <code>benchmark-300</code> summary, and a single repair walkthrough. Click any figure to zoom.
+      </figcaption>
+    </figure>
+
+    <div class="cards-3">
+      <div class="card">
+        <div class="card-num">01. SEE</div>
+        <h3><span data-lang="en">Overlay &amp; Pixel Rulers</span><span data-lang="zh">叠图与像素标尺</span></h3>
+        <p>
+          <span data-lang="en"><code>view_dataset</code> fades the source figure and renders ink-supported points in magenta and inferred bridges in teal, with nearest-neighbor crops, absolute pixel rulers, and before/after <code>compare</code> views.</span>
+          <span data-lang="zh"><code>view_dataset</code> 将原图淡化并双色叠绘当前草稿，品红标示墨迹支撑点，青绿标示桥接点，同时提供最近邻局部放大、原图绝对像素标尺与修改前后 <code>compare</code> 对照。</span>
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-num">02. ACT</div>
+        <h3><span data-lang="en">Reversible Local Tools</span><span data-lang="zh">可逆局部工具</span></h3>
+        <p>
+          <span data-lang="en"><code>pick_point</code> initializes and cleans branches, <code>paint_corridor</code> extends missing segments with a corridor-guided brush, <code>fit_overlap</code> refits clipped peaks and dips, and <code>undo</code> reverts the last edit.</span>
+          <span data-lang="zh"><code>pick_point</code> 负责起稿与点段删改，<code>paint_corridor</code> 以路径引导画笔局部补绘，<code>fit_overlap</code> 精修窄峰与深谷，<code>undo</code> 支持单步回退。</span>
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-num">03. VERIFY</div>
+        <h3><span data-lang="en">Agent Loop &amp; Export</span><span data-lang="zh">循环核验与导出</span></h3>
+        <p>
+          <span data-lang="en">The VLM agent repeats visual checks across the agent loop until the draft matches the source ink, exporting ordered multi-segment pixel traces for discontinuities and fold-back loops.</span>
+          <span data-lang="zh">智能体在交互循环中逐轮核对叠图直至贴合原图墨迹，直接导出原图绝对像素坐标系下的分段有序点列，自然支持断口与回折双支。</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">4,740 Live Sessions and 7 Open-Source Baselines</div>
+      <h2>
+        <span data-lang="en">Results on <code>benchmark-300</code></span>
+        <span data-lang="zh"><code>benchmark-300</code> 实验结果</span>
+      </h2>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Method</th>
+            <th class="num">P</th>
+            <th class="num">R</th>
+            <th class="num">Macro F1</th>
+            <th class="num">Peak</th>
+            <th class="num">Dip</th>
+            <th class="num">Crossing</th>
+            <th class="num">ΔF1 vs Direct (95% CI)</th>
+            <th class="num">Turns / Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>DeepSeek-Flash</td>
+            <td>Direct</td>
+            <td class="num">0.2007</td>
+            <td class="num">0.1229</td>
+            <td class="num">0.1456</td>
+            <td class="num">9.5%</td>
+            <td class="num">12.0%</td>
+            <td class="num">9.5%</td>
+            <td class="num">—</td>
+            <td class="num">1.1 / $6.83</td>
+          </tr>
+          <tr>
+            <td>DeepSeek-Flash</td>
+            <td>Seed-Only</td>
+            <td class="num">0.7131</td>
+            <td class="num">0.5239</td>
+            <td class="num">0.5307</td>
+            <td class="num">37.2%</td>
+            <td class="num">35.2%</td>
+            <td class="num">58.2%</td>
+            <td class="num">+38.50 [+34.91, +42.04]</td>
+            <td class="num">— / $2.06†</td>
+          </tr>
+          <tr class="curvehound-row">
+            <td>DeepSeek-Flash</td>
+            <td class="curvehound-result">CurveHound</td>
+            <td class="num">0.8789</td>
+            <td class="num">0.9041</td>
+            <td class="num curvehound-result">0.8827</td>
+            <td class="num">90.7%</td>
+            <td class="num">86.8%</td>
+            <td class="num">93.2%</td>
+            <td class="num">+73.69 [+71.40, +75.96]</td>
+            <td class="num">26.2 / $10.71</td>
+          </tr>
+          <tr>
+            <td>GPT-6-Luna</td>
+            <td>Direct</td>
+            <td class="num">0.5936</td>
+            <td class="num">0.4625</td>
+            <td class="num">0.5057</td>
+            <td class="num">72.1%</td>
+            <td class="num">56.2%</td>
+            <td class="num">38.8%</td>
+            <td class="num">—</td>
+            <td class="num">1.0 / $0.81</td>
+          </tr>
+          <tr>
+            <td>GPT-6-Luna</td>
+            <td>Seed-Only</td>
+            <td class="num">0.7057</td>
+            <td class="num">0.5033</td>
+            <td class="num">0.5119</td>
+            <td class="num">42.1%</td>
+            <td class="num">37.1%</td>
+            <td class="num">53.1%</td>
+            <td class="num">+0.63 [−3.03, +4.19]</td>
+            <td class="num">— / $0.34†</td>
+          </tr>
+          <tr class="curvehound-row">
+            <td>GPT-6-Luna</td>
+            <td class="curvehound-result">CurveHound</td>
+            <td class="num">0.8644</td>
+            <td class="num">0.8599</td>
+            <td class="num curvehound-result">0.8519</td>
+            <td class="num">82.5%</td>
+            <td class="num">76.8%</td>
+            <td class="num">86.1%</td>
+            <td class="num">+34.62 [+31.79, +37.63]</td>
+            <td class="num">10.1 / $2.70</td>
+          </tr>
+          <tr>
+            <td>GPT-6.1-Terra</td>
+            <td>Direct</td>
+            <td class="num">0.8601</td>
+            <td class="num">0.8007</td>
+            <td class="num">0.8174</td>
+            <td class="num">92.0%</td>
+            <td class="num">91.8%</td>
+            <td class="num">78.6%</td>
+            <td class="num">—</td>
+            <td class="num">1.0 / $5.06</td>
+          </tr>
+          <tr>
+            <td>GPT-6.1-Terra</td>
+            <td>Seed-Only</td>
+            <td class="num">0.7946</td>
+            <td class="num">0.6544</td>
+            <td class="num">0.6648</td>
+            <td class="num">53.5%</td>
+            <td class="num">47.2%</td>
+            <td class="num">70.4%</td>
+            <td class="num">−15.25 [−18.46, −11.86]</td>
+            <td class="num">— / $1.99†</td>
+          </tr>
+          <tr class="curvehound-row">
+            <td>GPT-6.1-Terra</td>
+            <td class="curvehound-result">CurveHound</td>
+            <td class="num">0.9282</td>
+            <td class="num">0.9633</td>
+            <td class="num curvehound-result">0.9372</td>
+            <td class="num">95.5%</td>
+            <td class="num">95.9%</td>
+            <td class="num">96.3%</td>
+            <td class="num">+11.98 [+9.88, +14.11]</td>
+            <td class="num">7.7 / $9.20</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-note">
+      Higher is better for P, R, F1, and feature hit rates at 3 px tolerance. 95% CIs come from 5,000-replicate panel-clustered bootstrap. †Included in full CurveHound API spend. Offline linear interpolation of Terra Direct reaches 0.8512 F1, 92.3% peak hit, and 92.1% dip hit at no extra cost.
+    </p>
+
+    <div class="table-wrap">
+      <table class="baseline-table" aria-describedby="baseline-note">
+        <thead>
+          <tr>
+            <th>Backbone</th>
+            <th class="num curvehound-result">CurveHound</th>
+            <th class="num"><abbr title="LinePilot">LP</abbr></th>
+            <th class="num"><abbr title="SciDigitizer">SD</abbr></th>
+            <th class="num"><abbr title="Graph-FINDER">GF</abbr><br>(GT)</th>
+            <th class="num"><abbr title="LineEX">LX</abbr> 1 px<br>(GT)</th>
+            <th class="num"><abbr title="ChartOCR">COCR</abbr> 1 px<br>(GT)</th>
+            <th class="num"><abbr title="LineFormer">LF</abbr> 1 px<br>(Click / GT)</th>
+            <th class="num"><abbr title="COF-PEAK">COF</abbr></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>DeepSeek-Flash</td>
+            <td class="num curvehound-result">0.8827</td>
+            <td class="num">0.2665</td>
+            <td class="num">0.5238</td>
+            <td class="num">0.3951</td>
+            <td class="num">0.2402</td>
+            <td class="num">0.4615</td>
+            <td class="num">0.7219 / 0.7602</td>
+            <td class="num">0.4425</td>
+          </tr>
+          <tr>
+            <td>GPT-6-Luna</td>
+            <td class="num curvehound-result">0.8519</td>
+            <td class="num">0.2991</td>
+            <td class="num">0.4834</td>
+            <td class="num">0.3951</td>
+            <td class="num">0.2398</td>
+            <td class="num">0.4601</td>
+            <td class="num">0.6938 / 0.7589</td>
+            <td class="num">0.6469</td>
+          </tr>
+          <tr>
+            <td>GPT-6.1-Terra</td>
+            <td class="num curvehound-result">0.9372</td>
+            <td class="num">0.4250</td>
+            <td class="num">0.5861</td>
+            <td class="num">0.3951</td>
+            <td class="num">0.2398</td>
+            <td class="num">0.4601</td>
+            <td class="num">0.7408 / 0.7589</td>
+            <td class="num">0.8001</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-note baseline-note" id="baseline-note">
+      <p>LP = LinePilot, SD = SciDigitizer, GF = Graph-FINDER, LX = LineEX, COCR = ChartOCR, LF = LineFormer, COF = COF-PEAK.</p>
+      <p>Macro Regular-Band F1 on matched clicks or anchors. <strong>Click</strong> selects a candidate using the shared first click, and <strong>GT</strong> selects the best candidate using ground truth. On the strict 254-figure zero-overlap split, LineFormer 1 px GT-Oracle scores 0.7555, while CurveHound leads by +8.80 to +17.70 pp.</p>
+    </div>
+
+    <figure class="fig-box">
+      <img src="assets/Figure2.svg" alt="Figure 2: Cost-accuracy Pareto frontier and paired F1 gain" data-zoom>
+      <figcaption><strong>Figure 2.</strong> Cost–accuracy Pareto frontier across 790 series and paired F1 deltas over Direct with 95% CIs.</figcaption>
+    </figure>
+
+    <figure class="fig-box">
+      <img src="assets/Figure3.svg" alt="Figure 3: Pixel overlay comparison on four challenging plots" data-zoom>
+      <figcaption><strong>Figure 3.</strong> Qualitative overlays on stacked chromatography, multi-valued CV loops, monochrome dashed XRD, and dense XPS C 1s deconvolution.</figcaption>
+    </figure>
+
+    <figure class="fig-box">
+      <img src="assets/Figure4.svg" alt="Figure 4: Convergence dynamics, category gains, and peak refinement" data-zoom>
+      <figcaption><strong>Figure 4.</strong> Turn-budget convergence, all 24 category–model gains, and iterative sub-pixel doublet refinement.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="benchmark">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">Hugging Face Dataset · Coming Soon</div>
+      <h2><code>benchmark-300</code></h2>
+    </div>
+
+    <div class="table-wrap">
+      <table class="spec-table">
+        <tbody>
+          <tr>
+            <td>Scale &amp; Sources</td>
+            <td><strong>300</strong> single-panel literature figures across 277 papers and <strong>790 named series</strong>: 129 curated real materials-science panels, 68 from UB-PMC, 32 from FigureSeer, 29 from CharXiv, 22 from XRDreader / ERAF4xrd, and 20 from Plot2Spectra.</td>
+          </tr>
+          <tr>
+            <td>Domains</td>
+            <td><strong>Materials science, 203 figures / 547 series, 69.2%:</strong> Diffraction &amp; Spectroscopy 81/225, Electrochemistry &amp; Energy 28/92, Mechanical 31/72, Thermal &amp; DMA 23/53, Electrical/Magnetic &amp; Properties 40/105.<br><strong>Non-materials, 97 figures / 243 series, 30.8%:</strong> Biomedical 31/78, CS &amp; ML 40/122, Math/Stats &amp; Other 26/43.</td>
+          </tr>
+          <tr>
+            <td>Ground Truth</td>
+            <td><strong>289 series</strong> vector-registered from source PDFs or data; <strong>501 bitmap series</strong> annotated independently by isolated <code>GPT-6.2-Astra</code> agents at <code>high</code> reasoning effort, followed by <strong>two rounds of human visual cross-review</strong>.</td>
+          </tr>
+          <tr>
+            <td>Dual-Track Metrics</td>
+            <td><strong>3 px Regular-Band F1:</strong> 12 deterministic vertical bands spanning 50% of the active horizontal range, pooled per series then macro-averaged.<br><strong>Registered Features:</strong> 624 peaks, 267 dips, and 98 crossings covering 196 exit records scored by <code>target_only</code> hit.</td>
+          </tr>
+          <tr>
+            <td>Hosting</td>
+            <td><strong>Hugging Face, coming soon</strong> — the dataset and CPU-only offline reproduction bundle will be hosted separately on Hugging Face rather than committed to GitHub.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="release" class="alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">Release Plan</div>
+      <h2>
+        <span data-lang="en">Release Roadmap</span>
+        <span data-lang="zh">开源计划</span>
+      </h2>
+    </div>
+
+    <div class="release-grid">
+      <div class="release-item">
+        <span class="status-pill live">LIVE</span>
+        <div>
+          <strong>Project Page &amp; Visual Demos</strong><br>
+          <span class="release-sub">Landing page, bilingual README, Figures 1–4, and 1080p looping demos.</span>
+        </div>
+      </div>
+      <div class="release-item">
+        <span class="status-pill soon">COMING SOON</span>
+        <div>
+          <strong>Source Code on GitHub</strong><br>
+          <span class="release-sub">Visual agent harness, pixel workbench, evaluation code, configs, and tests.</span>
+        </div>
+      </div>
+      <div class="release-item">
+        <span class="status-pill soon">COMING SOON</span>
+        <div>
+          <strong><code>benchmark-300</code> on Hugging Face</strong><br>
+          <span class="release-sub">300 panels, 790 series manifests, offline GT, and reproduction bundle.</span>
+        </div>
+      </div>
+      <div class="release-item">
+        <span class="status-pill soon">COMING SOON</span>
+        <div>
+          <strong>Preprint &amp; Citation</strong><br>
+          <span class="release-sub">Paper PDF, author list, and final BibTeX.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cite">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-kicker">BibTeX</div>
+      <h2>
+        <span data-lang="en">Citation</span>
+        <span data-lang="zh">引用</span>
+      </h2>
+    </div>
+
+    <div class="bib-wrap">
+      <button class="copy-btn" id="copyBib" type="button">Copy BibTeX</button>
+      <pre><code id="bibText">@article{curvehound2026,
+  title   = {CurveHound: Closed-Loop Visual Digitization of Target Curves in Materials Science and Beyond},
+  author  = {Anonymous Authors},
+  journal = {Preprint (Coming soon)},
+  year    = {2026}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <strong>CurveHound</strong>
+      <div>Source code on GitHub and the <code>benchmark-300</code> dataset on Hugging Face are coming soon.</div>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/plumliu/CurveHound/blob/main/README.md">English README</a>
+      <a href="https://github.com/plumliu/CurveHound/blob/main/README_zh-CN.md">简体中文 README</a>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged figure preview">
+  <img id="lightboxImg" src="" alt="Enlarged figure">
+</div>
+
+<script>
+  const DEMOS = {
+    raman: 'assets/raman-doublet.mp4',
+    crossing: 'assets/branch-crossing.mp4',
+  };
+
+  const heroVideo = document.getElementById('heroVideo');
+  const tabRaman = document.getElementById('tabRaman');
+  const tabCrossing = document.getElementById('tabCrossing');
+
+  function selectDemo(key) {
+    tabRaman.setAttribute('aria-pressed', String(key === 'raman'));
+    tabCrossing.setAttribute('aria-pressed', String(key === 'crossing'));
+    heroVideo.querySelector('source').src = DEMOS[key];
+    heroVideo.load();
+    heroVideo.play().catch(() => {});
+  }
+
+  tabRaman.addEventListener('click', () => selectDemo('raman'));
+  tabCrossing.addEventListener('click', () => selectDemo('crossing'));
+
+  const langToggle = document.getElementById('langToggle');
+  langToggle.addEventListener('click', () => {
+    const isZh = document.body.classList.toggle('zh');
+    langToggle.textContent = isZh ? 'EN' : '中文';
+    document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+  });
+
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  document.querySelectorAll('img[data-zoom]').forEach((img) => {
+    img.addEventListener('click', () => {
+      lightboxImg.src = img.src;
+      lightboxImg.alt = img.alt;
+      lightbox.classList.add('open');
+    });
+  });
+  lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') lightbox.classList.remove('open');
+  });
+
+  const copyBtn = document.getElementById('copyBib');
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(document.getElementById('bibText').textContent).then(() => {
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = 'Copy BibTeX'; }, 1800);
+    });
+  });
+
+  const navLinks = Array.from(document.querySelectorAll('nav.menu a'));
+  const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+      }
+    });
+  }, { rootMargin: '-35% 0px -55% 0px' });
+  sections.forEach((s) => observer.observe(s));
+</script>
+</body>
+</html>
